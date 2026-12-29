@@ -1,0 +1,334 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile for teachers, student mentors, guiding teacher, and admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "school": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["teacher", "mentor", "guiding_teacher", "admin"] },
+        "preferredVoice": { "type": "string", "maxLength": 40 },
+        "preferredSpeed": { "type": "number" },
+        "recordingConsent": { "type": "boolean" },
+        "onboardingDismissed": { "type": "boolean" },
+        "confidenceBefore": { "type": "number" },
+        "confidenceAfter": { "type": "number" },
+        "prepMinutesBefore": { "type": "number" },
+        "prepMinutesAfter": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "LessonPlan": {
+      "title": "LessonPlan",
+      "description": "Teacher bilingual Physics lesson plan converted by AI and optionally shared for mentor verification.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "grade": { "type": "string", "enum": ["10", "11", "12"] },
+        "textbook": { "type": "string", "maxLength": 120 },
+        "periods": { "type": "number" },
+        "englishLevel": { "type": "string", "enum": ["basic", "intermediate", "advanced"] },
+        "englishRatio": { "type": "number" },
+        "sourceText": { "type": "string", "maxLength": 40000 },
+        "reviewStatus": {
+          "type": "string",
+          "enum": ["ai_draft", "pending_review", "mentor_reviewed", "teacher_verified"]
+        },
+        "sharedForReview": { "type": "boolean" },
+        "publishedByProject": { "type": "boolean" },
+        "sharedToCommunity": { "type": "boolean" },
+        "reviewedBy": { "type": "string", "maxLength": 120 },
+        "reviewNotes": { "type": "string", "maxLength": 2000 },
+        "bilingualSections": { "type": "array" },
+        "teachingScript": { "type": "array" },
+        "terms": { "type": "array" },
+        "formulas": { "type": "array" },
+        "laws": { "type": "array" },
+        "classroomPhrases": { "type": "array" },
+        "studentQuestions": { "type": "array" },
+        "practiceRoadmap": { "type": "array" },
+        "verificationFlags": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "grade",
+        "textbook",
+        "periods",
+        "englishLevel",
+        "englishRatio",
+        "reviewStatus",
+        "sharedForReview",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MistakeEntry": {
+      "title": "MistakeEntry",
+      "description": "Smart Mistake Notebook entry captured during practice, privately owned unless teacher explicitly consents to share.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "maxLength": 120 },
+        "lessonId": { "type": "string", "maxLength": 128 },
+        "lessonTitle": { "type": "string", "maxLength": 200 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "pronunciation",
+            "stress",
+            "intonation",
+            "grammar",
+            "vocabulary",
+            "terminology",
+            "formula",
+            "reflex",
+            "physics"
+          ]
+        },
+        "spokenContent": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "suggestedCorrection": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "explanationVi": { "type": "string", "maxLength": 1500 },
+        "repeatCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["needs_practice", "improved"] },
+        "needsMentorSupport": { "type": "boolean" },
+        "sharedWithMentor": { "type": "boolean" },
+        "audioDataUrl": { "type": "string", "maxLength": 250000 },
+        "audioDurationSec": { "type": "number" },
+        "mentorCoachingNote": { "type": "string", "maxLength": 2000 },
+        "mentorCoachedBy": { "type": "string", "maxLength": 120 },
+        "mentorCoachedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "category",
+        "spokenContent",
+        "suggestedCorrection",
+        "explanationVi",
+        "repeatCount",
+        "status",
+        "needsMentorSupport",
+        "sharedWithMentor",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ZoomBooking": {
+      "title": "ZoomBooking",
+      "description": "Real Zoom rehearsal session booked with the 5 founding student mentors.",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "lessonId": { "type": "string", "maxLength": 128 },
+        "lessonTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "mentorId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "mentorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "focusTopics": { "type": "array" },
+        "scheduledDate": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "scheduledTime": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "durationMinutes": { "type": "number" },
+        "shareMistakeProfile": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "completed", "rescheduled", "cancelled"]
+        },
+        "zoomLink": { "type": "string", "maxLength": 500 },
+        "mentorFeedback": { "type": "string", "maxLength": 3000 },
+        "nextPracticePlan": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "teacherId",
+        "teacherName",
+        "lessonTitle",
+        "mentorId",
+        "mentorName",
+        "focusTopics",
+        "scheduledDate",
+        "scheduledTime",
+        "durationMinutes",
+        "shareMistakeProfile",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PracticeLog": {
+      "title": "PracticeLog",
+      "description": "Real recorded practice session activity for honest teacher progress tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lessonId": { "type": "string", "maxLength": 128 },
+        "lessonTitle": { "type": "string", "maxLength": 200 },
+        "activityType": {
+          "type": "string",
+          "enum": [
+            "pronunciation",
+            "term",
+            "formula",
+            "law",
+            "graph",
+            "experiment",
+            "classroom_phrase",
+            "shadowing",
+            "student_qa",
+            "simulation",
+            "preclass"
+          ]
+        },
+        "durationMinutes": { "type": "number" },
+        "itemsPracticed": { "type": "number" },
+        "summaryVi": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "activityType", "durationMinutes", "itemsPracticed", "createdAt"]
+    },
+    "CorpusItem": {
+      "title": "CorpusItem",
+      "description": "Physics bilingual corpus item with transparent moderation and verification trail.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grade": { "type": "string", "enum": ["10", "11", "12"] },
+        "textbook": { "type": "string", "maxLength": 120 },
+        "chapter": { "type": "string", "maxLength": 160 },
+        "lessonName": { "type": "string", "maxLength": 200 },
+        "itemType": {
+          "type": "string",
+          "enum": ["term", "formula", "law", "script", "question", "experiment", "graph", "phrase"]
+        },
+        "englishLevel": { "type": "string", "enum": ["basic", "intermediate", "advanced"] },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "titleVi": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "contentEn": { "type": "string", "maxLength": 3000 },
+        "contentVi": { "type": "string", "maxLength": 3000 },
+        "formulaLatex": { "type": "string", "maxLength": 500 },
+        "ipa": { "type": "string", "maxLength": 120 },
+        "status": {
+          "type": "string",
+          "enum": ["ai_draft", "pending_review", "mentor_reviewed", "teacher_verified"]
+        },
+        "reviewedBy": { "type": "string", "maxLength": 120 },
+        "reviewChecklist": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "authorId",
+        "grade",
+        "textbook",
+        "lessonName",
+        "itemType",
+        "englishLevel",
+        "titleEn",
+        "titleVi",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExpertRequest": {
+      "title": "ExpertRequest",
+      "description": "Teacher registration for intensive workshops or consultation in Expert Corner.",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "requestType": { "type": "string", "enum": ["consultation", "workshop"] },
+        "preferredTime": { "type": "string", "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "completed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "teacherId",
+        "teacherName",
+        "topic",
+        "requestType",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Admin-managed service package pricing, durations, and social impact targets.",
+      "type": "object",
+      "properties": {
+        "packages": { "type": "array" },
+        "impactTargets": { "type": "object" },
+        "updatedBy": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["packages", "updatedAt"]
+    },
+    "ReadingMarkSet": {
+      "title": "ReadingMarkSet",
+      "description": "Teacher-saved list of marked and unmarked sentences for Zone 4a pronunciation practice per lesson.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lessonId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "added": { "type": "array" },
+        "removed": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "lessonId", "added", "removed", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private profile documents isolated per authenticated user."
+    },
+    "/users/{userId}/readingMarks/{markId}": {
+      "schema": { "$ref": "#/entities/ReadingMarkSet" },
+      "description": "Private per-lesson sentence reading marks saved by a teacher."
+    },
+    "/lessonPlans/{planId}": {
+      "schema": { "$ref": "#/entities/LessonPlan" },
+      "description": "Teacher bilingual lesson plans."
+    },
+    "/mistakes/{mistakeId}": {
+      "schema": { "$ref": "#/entities/MistakeEntry" },
+      "description": "Teacher Smart Mistake Notebook items."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/ZoomBooking" },
+      "description": "Live Zoom rehearsal bookings with the 5 founding student mentors."
+    },
+    "/practiceLogs/{logId}": {
+      "schema": { "$ref": "#/entities/PracticeLog" },
+      "description": "Recorded practice sessions driving genuine progress metrics."
+    },
+    "/corpusItems/{itemId}": {
+      "schema": { "$ref": "#/entities/CorpusItem" },
+      "description": "Physics bilingual corpus items with verification history."
+    },
+    "/expertRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ExpertRequest" },
+      "description": "Expert Corner consultation and workshop requests."
+    },
+    "/platformConfig/{configId}": {
+      "schema": { "$ref": "#/entities/PlatformConfig" },
+      "description": "Admin-configurable packages and impact goal metadata."
+    }
+  }
+}

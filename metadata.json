@@ -1,0 +1,11 @@
+{
+  "name": "Remix PHY-ENGLISH",
+  "description": "PHY-ENGLISH – Phòng tập giảng Vật lí song ngữ cá nhân hóa cùng AI và học sinh giỏi tiếng Anh.",
+  "requestFramePermissions": [
+    "microphone",
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

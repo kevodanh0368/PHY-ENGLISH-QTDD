@@ -1,0 +1,622 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'phamminhphuongbg@gmail.com' ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+
+    function isMentorOrSupervisor() {
+      return isVerifiedUser() && (
+        isAdmin() ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['mentor', 'guiding_teacher', 'admin'])
+      );
+    }
+
+    function isGuidingTeacherOrAdmin() {
+      return isVerifiedUser() && (
+        isAdmin() ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['guiding_teacher', 'admin'])
+      );
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || (data[field] is bool);
+    }
+
+    function isOptionalList(data, field, maxLen) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxLen);
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'school', 'role', 'preferredVoice', 'preferredSpeed',
+          'recordingConsent', 'onboardingDismissed', 'confidenceBefore', 'confidenceAfter',
+          'prepMinutesBefore', 'prepMinutesAfter', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == uid && isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role is string && data.role in ['teacher', 'mentor', 'guiding_teacher', 'admin'] &&
+        isOptionalString(data, 'school', 160) &&
+        isOptionalString(data, 'preferredVoice', 40) &&
+        isOptionalNumber(data, 'preferredSpeed', 0.5, 1.5) &&
+        isOptionalBool(data, 'recordingConsent') &&
+        isOptionalBool(data, 'onboardingDismissed') &&
+        isOptionalNumber(data, 'confidenceBefore', 1, 10) &&
+        isOptionalNumber(data, 'confidenceAfter', 1, 10) &&
+        isOptionalNumber(data, 'prepMinutesBefore', 0, 1000) &&
+        isOptionalNumber(data, 'prepMinutesAfter', 0, 1000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: LessonPlan
+    function isValidLessonPlan(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'grade', 'textbook', 'periods',
+          'englishLevel', 'englishRatio', 'reviewStatus', 'sharedForReview',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'ownerName', 'title', 'grade', 'textbook', 'periods',
+          'englishLevel', 'englishRatio', 'sourceText', 'reviewStatus', 'sharedForReview',
+          'publishedByProject', 'sharedToCommunity', 'reviewedBy', 'reviewNotes',
+          'bilingualSections', 'teachingScript', 'terms', 'formulas', 'laws',
+          'classroomPhrases', 'studentQuestions', 'practiceRoadmap', 'verificationFlags',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && isValidId(data.ownerId) &&
+        isOptionalString(data, 'ownerName', 120) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.grade is string && data.grade in ['10', '11', '12'] &&
+        data.textbook is string && data.textbook.size() >= 1 && data.textbook.size() <= 120 &&
+        data.periods is number && data.periods >= 1 && data.periods <= 10 &&
+        data.englishLevel is string && data.englishLevel in ['basic', 'intermediate', 'advanced'] &&
+        data.englishRatio is number && data.englishRatio >= 10 && data.englishRatio <= 100 &&
+        isOptionalString(data, 'sourceText', 40000) &&
+        data.reviewStatus is string && data.reviewStatus in ['ai_draft', 'pending_review', 'mentor_reviewed', 'teacher_verified'] &&
+        data.sharedForReview is bool &&
+        isOptionalBool(data, 'publishedByProject') &&
+        isOptionalBool(data, 'sharedToCommunity') &&
+        isOptionalString(data, 'reviewedBy', 120) &&
+        isOptionalString(data, 'reviewNotes', 2000) &&
+        isOptionalList(data, 'bilingualSections', 60) &&
+        isOptionalList(data, 'teachingScript', 80) &&
+        isOptionalList(data, 'terms', 100) &&
+        isOptionalList(data, 'formulas', 50) &&
+        isOptionalList(data, 'laws', 40) &&
+        isOptionalList(data, 'classroomPhrases', 60) &&
+        isOptionalList(data, 'studentQuestions', 50) &&
+        isOptionalList(data, 'practiceRoadmap', 20) &&
+        isOptionalList(data, 'verificationFlags', 40) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: MistakeEntry
+    function isValidMistake(data) {
+      return data.keys().hasAll([
+          'ownerId', 'category', 'spokenContent', 'suggestedCorrection', 'explanationVi',
+          'repeatCount', 'status', 'needsMentorSupport', 'sharedWithMentor', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'ownerName', 'lessonId', 'lessonTitle', 'category', 'spokenContent',
+          'suggestedCorrection', 'explanationVi', 'repeatCount', 'status', 'needsMentorSupport',
+          'sharedWithMentor', 'audioDataUrl', 'audioDurationSec', 'mentorCoachingNote',
+          'mentorCoachedBy', 'mentorCoachedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && isValidId(data.ownerId) &&
+        isOptionalString(data, 'ownerName', 120) &&
+        isOptionalString(data, 'lessonId', 128) &&
+        isOptionalString(data, 'lessonTitle', 200) &&
+        data.category is string && data.category in [
+          'pronunciation', 'stress', 'intonation', 'grammar', 'vocabulary',
+          'terminology', 'formula', 'reflex', 'physics'
+        ] &&
+        data.spokenContent is string && data.spokenContent.size() >= 1 && data.spokenContent.size() <= 1000 &&
+        data.suggestedCorrection is string && data.suggestedCorrection.size() >= 1 && data.suggestedCorrection.size() <= 1000 &&
+        data.explanationVi is string && data.explanationVi.size() <= 1500 &&
+        data.repeatCount is number && data.repeatCount >= 1 && data.repeatCount <= 999 &&
+        data.status is string && data.status in ['needs_practice', 'improved'] &&
+        data.needsMentorSupport is bool &&
+        data.sharedWithMentor is bool &&
+        (!('audioDataUrl' in data) || (
+          data.audioDataUrl is string &&
+          data.audioDataUrl.size() <= 250000 &&
+          (
+            data.audioDataUrl == '' ||
+            (
+              data.sharedWithMentor == true &&
+              data.audioDataUrl.size() >= 64 &&
+              data.audioDataUrl[0:64].matches('^data:audio/[a-zA-Z0-9.+_-]+;base64,[A-Za-z0-9+/=]+$')
+            )
+          )
+        )) &&
+        (!('audioDurationSec' in data) || (data.audioDurationSec is number && data.audioDurationSec >= 0 && data.audioDurationSec <= 180)) &&
+        isOptionalString(data, 'mentorCoachingNote', 2000) &&
+        isOptionalString(data, 'mentorCoachedBy', 120) &&
+        isOptionalString(data, 'mentorCoachedAt', 40) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ZoomBooking
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'teacherId', 'teacherName', 'lessonTitle', 'mentorId', 'mentorName',
+          'focusTopics', 'scheduledDate', 'scheduledTime', 'durationMinutes',
+          'shareMistakeProfile', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'teacherId', 'teacherName', 'lessonId', 'lessonTitle', 'mentorId', 'mentorName',
+          'focusTopics', 'scheduledDate', 'scheduledTime', 'durationMinutes',
+          'shareMistakeProfile', 'notes', 'status', 'zoomLink', 'mentorFeedback',
+          'nextPracticePlan', 'createdAt', 'updatedAt'
+        ]) &&
+        data.teacherId is string && isValidId(data.teacherId) &&
+        data.teacherName is string && data.teacherName.size() >= 1 && data.teacherName.size() <= 120 &&
+        isOptionalString(data, 'lessonId', 128) &&
+        data.lessonTitle is string && data.lessonTitle.size() >= 1 && data.lessonTitle.size() <= 200 &&
+        data.mentorId is string && data.mentorId.size() >= 1 && data.mentorId.size() <= 64 &&
+        data.mentorName is string && data.mentorName.size() >= 1 && data.mentorName.size() <= 120 &&
+        data.focusTopics is list && data.focusTopics.size() >= 1 && data.focusTopics.size() <= 12 &&
+        data.focusTopics[0] is string &&
+        data.scheduledDate is string && data.scheduledDate.size() >= 4 && data.scheduledDate.size() <= 40 &&
+        data.scheduledTime is string && data.scheduledTime.size() >= 2 && data.scheduledTime.size() <= 40 &&
+        data.durationMinutes is number && data.durationMinutes >= 15 && data.durationMinutes <= 90 &&
+        data.shareMistakeProfile is bool &&
+        isOptionalString(data, 'notes', 1500) &&
+        data.status is string && data.status in ['pending', 'confirmed', 'completed', 'rescheduled', 'cancelled'] &&
+        isOptionalString(data, 'zoomLink', 500) &&
+        isOptionalString(data, 'mentorFeedback', 3000) &&
+        isOptionalString(data, 'nextPracticePlan', 1500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: PracticeLog
+    function isValidPracticeLog(data) {
+      return data.keys().hasAll(['ownerId', 'activityType', 'durationMinutes', 'itemsPracticed', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'lessonId', 'lessonTitle', 'activityType', 'durationMinutes', 'itemsPracticed', 'summaryVi', 'createdAt']) &&
+        data.ownerId is string && isValidId(data.ownerId) &&
+        isOptionalString(data, 'lessonId', 128) &&
+        isOptionalString(data, 'lessonTitle', 200) &&
+        data.activityType is string && data.activityType in [
+          'pronunciation', 'term', 'formula', 'law', 'graph', 'experiment',
+          'classroom_phrase', 'shadowing', 'student_qa', 'simulation', 'preclass'
+        ] &&
+        data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 180 &&
+        data.itemsPracticed is number && data.itemsPracticed >= 0 && data.itemsPracticed <= 200 &&
+        isOptionalString(data, 'summaryVi', 1000) &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: CorpusItem
+    function isValidCorpusItem(data) {
+      return data.keys().hasAll([
+          'authorId', 'grade', 'textbook', 'lessonName', 'itemType',
+          'englishLevel', 'titleEn', 'titleVi', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'authorId', 'grade', 'textbook', 'chapter', 'lessonName', 'itemType',
+          'englishLevel', 'titleEn', 'titleVi', 'contentEn', 'contentVi', 'formulaLatex',
+          'ipa', 'status', 'reviewedBy', 'reviewChecklist', 'createdAt', 'updatedAt'
+        ]) &&
+        data.authorId is string && isValidId(data.authorId) &&
+        data.grade is string && data.grade in ['10', '11', '12'] &&
+        data.textbook is string && data.textbook.size() >= 1 && data.textbook.size() <= 120 &&
+        isOptionalString(data, 'chapter', 160) &&
+        data.lessonName is string && data.lessonName.size() >= 1 && data.lessonName.size() <= 200 &&
+        data.itemType is string && data.itemType in ['term', 'formula', 'law', 'script', 'question', 'experiment', 'graph', 'phrase'] &&
+        data.englishLevel is string && data.englishLevel in ['basic', 'intermediate', 'advanced'] &&
+        data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 300 &&
+        data.titleVi is string && data.titleVi.size() >= 1 && data.titleVi.size() <= 300 &&
+        isOptionalString(data, 'contentEn', 3000) &&
+        isOptionalString(data, 'contentVi', 3000) &&
+        isOptionalString(data, 'formulaLatex', 500) &&
+        isOptionalString(data, 'ipa', 120) &&
+        data.status is string && data.status in ['ai_draft', 'pending_review', 'mentor_reviewed', 'teacher_verified'] &&
+        isOptionalString(data, 'reviewedBy', 120) &&
+        isOptionalList(data, 'reviewChecklist', 15) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ExpertRequest
+    function isValidExpertRequest(data) {
+      return data.keys().hasAll(['teacherId', 'teacherName', 'topic', 'requestType', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['teacherId', 'teacherName', 'topic', 'requestType', 'preferredTime', 'details', 'status', 'createdAt', 'updatedAt']) &&
+        data.teacherId is string && isValidId(data.teacherId) &&
+        data.teacherName is string && data.teacherName.size() >= 1 && data.teacherName.size() <= 120 &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 160 &&
+        data.requestType is string && data.requestType in ['consultation', 'workshop'] &&
+        isOptionalString(data, 'preferredTime', 120) &&
+        isOptionalString(data, 'details', 2000) &&
+        data.status is string && data.status in ['pending', 'confirmed', 'completed', 'cancelled'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: PlatformConfig
+    function isValidPlatformConfig(data) {
+      return data.keys().hasAll(['packages', 'updatedAt']) &&
+        data.keys().hasOnly(['packages', 'impactTargets', 'updatedBy', 'updatedAt']) &&
+        data.packages is list && data.packages.size() >= 1 && data.packages.size() <= 10 &&
+        (!('impactTargets' in data) || data.impactTargets is map) &&
+        isOptionalString(data, 'updatedBy', 120) &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ReadingMarkSet (Teacher-selected sentences to read per lesson)
+    function isValidReadingMarkSet(data, uid) {
+      return data.keys().hasAll(['ownerId', 'lessonId', 'added', 'removed', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'lessonId', 'added', 'removed', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId == uid && isValidId(data.ownerId) &&
+        data.lessonId is string && data.lessonId.size() >= 1 && data.lessonId.size() <= 128 &&
+        data.added is list && data.added.size() <= 200 &&
+        (data.added.size() == 0 || data.added[0] is string) &&
+        data.removed is list && data.removed.size() <= 200 &&
+        (data.removed.size() == 0 || data.removed[0] is string) &&
+        data.updatedAt is timestamp;
+    }
+
+    // 1. Users Collection (PII Isolated)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isOwner(userId) && incoming().role == 'teacher') ||
+          isAdmin()
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'school', 'preferredVoice', 'preferredSpeed',
+            'recordingConsent', 'onboardingDismissed', 'confidenceBefore',
+            'confidenceAfter', 'prepMinutesBefore', 'prepMinutesAfter', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // 1a. Teacher-saved sentence reading marks per lesson (private to owner)
+      match /readingMarks/{markId} {
+        allow get: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(markId) &&
+          (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() &&
+          isValidId(userId) &&
+          ((isOwner(userId) && resource.data.ownerId == request.auth.uid) || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(markId) &&
+          isValidReadingMarkSet(incoming(), userId) &&
+          isOwner(userId) &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(markId) &&
+          isValidReadingMarkSet(incoming(), userId) &&
+          isOwner(userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().lessonId == existing().lessonId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['added', 'removed', 'updatedAt']) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(markId) &&
+          (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 2. LessonPlans Collection:
+    //    - Own private lessons (ownerId == auth.uid)
+    //    - Official project-published lessons (publishedByProject == true, set only by Admin/Mentors)
+    //    - Voluntarily shared community lessons (sharedToCommunity == true, opt-in by lesson owner)
+    match /lessonPlans/{planId} {
+      allow get: if isValidId(planId) && (
+        existing().publishedByProject == true ||
+        existing().sharedToCommunity == true ||
+        (isSignedIn() && existing().ownerId == request.auth.uid) ||
+        (isSignedIn() && existing().sharedForReview == true && isMentorOrSupervisor()) ||
+        isAdmin()
+      );
+      allow list: if (
+        resource.data.publishedByProject == true ||
+        resource.data.sharedToCommunity == true ||
+        (isSignedIn() && resource.data.ownerId == request.auth.uid) ||
+        (isSignedIn() && resource.data.sharedForReview == true && isMentorOrSupervisor()) ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(planId) &&
+        isValidLessonPlan(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isMentorOrSupervisor() && incoming().reviewStatus in ['ai_draft', 'pending_review', 'mentor_reviewed', 'teacher_verified']) ||
+          (incoming().reviewStatus in ['ai_draft', 'pending_review'] &&
+            (!('publishedByProject' in incoming()) || incoming().publishedByProject == false))
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(planId) &&
+        isValidLessonPlan(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid &&
+            isMentorOrSupervisor() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'grade', 'textbook', 'periods', 'englishLevel', 'englishRatio',
+              'sourceText', 'reviewStatus', 'sharedForReview', 'publishedByProject',
+              'sharedToCommunity', 'reviewedBy', 'reviewNotes', 'bilingualSections',
+              'teachingScript', 'terms', 'formulas', 'laws', 'classroomPhrases',
+              'studentQuestions', 'practiceRoadmap', 'verificationFlags', 'updatedAt'
+            ])) ||
+          (existing().ownerId == request.auth.uid &&
+            (!('publishedByProject' in existing()) || existing().publishedByProject == false) &&
+            (!('publishedByProject' in incoming()) || incoming().publishedByProject == false) &&
+            incoming().reviewStatus in ['ai_draft', 'pending_review'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'grade', 'textbook', 'periods', 'englishLevel', 'englishRatio',
+              'sourceText', 'reviewStatus', 'sharedForReview', 'sharedToCommunity',
+              'bilingualSections', 'teachingScript', 'terms', 'formulas', 'laws',
+              'classroomPhrases', 'studentQuestions', 'practiceRoadmap',
+              'verificationFlags', 'updatedAt'
+            ])) ||
+          (existing().sharedForReview == true &&
+            isMentorOrSupervisor() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'reviewStatus', 'reviewedBy', 'reviewNotes', 'bilingualSections',
+              'teachingScript', 'terms', 'formulas', 'laws', 'updatedAt'
+            ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(planId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 3. Mistakes Collection (Strict Teacher Consent)
+    match /mistakes/{mistakeId} {
+      allow get: if isSignedIn() && isValidId(mistakeId) && (
+        existing().ownerId == request.auth.uid ||
+        (existing().sharedWithMentor == true && isMentorOrSupervisor()) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.ownerId == request.auth.uid ||
+        (resource.data.sharedWithMentor == true && isMentorOrSupervisor()) ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(mistakeId) &&
+        isValidMistake(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        !('mentorCoachingNote' in incoming()) &&
+        !('mentorCoachedBy' in incoming()) &&
+        !('mentorCoachedAt' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(mistakeId) &&
+        isValidMistake(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'ownerName', 'suggestedCorrection', 'explanationVi', 'repeatCount', 'status',
+              'needsMentorSupport', 'sharedWithMentor', 'audioDataUrl', 'audioDurationSec',
+              'updatedAt'
+            ])) ||
+          (existing().sharedWithMentor == true && isMentorOrSupervisor() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'mentorCoachingNote', 'mentorCoachedBy', 'mentorCoachedAt', 'updatedAt'
+            ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(mistakeId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 4. ZoomBookings Collection
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId) && (
+        existing().teacherId == request.auth.uid ||
+        isMentorOrSupervisor() ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.teacherId == request.auth.uid ||
+        isMentorOrSupervisor() ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(bookingId) &&
+        isValidBooking(incoming()) &&
+        incoming().teacherId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(bookingId) &&
+        isValidBooking(incoming()) &&
+        incoming().teacherId == existing().teacherId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (!(existing().status in ['completed', 'cancelled']) && (
+            (existing().teacherId == request.auth.uid &&
+              incoming().status in ['pending', 'rescheduled', 'cancelled'] &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'scheduledDate', 'scheduledTime', 'durationMinutes', 'shareMistakeProfile',
+                'notes', 'status', 'updatedAt'
+              ])) ||
+            (isMentorOrSupervisor() &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'mentorId', 'mentorName', 'status', 'zoomLink', 'mentorFeedback',
+                'nextPracticePlan', 'updatedAt'
+              ]))
+          ))
+        );
+      allow delete: if isVerifiedUser() && isValidId(bookingId) && (existing().teacherId == request.auth.uid || isAdmin());
+    }
+
+    // 5. PracticeLogs Collection
+    match /practiceLogs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(logId) &&
+        isValidPracticeLog(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(logId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 6. CorpusItems Collection (Teachers see ONLY their own items + project-verified items)
+    match /corpusItems/{itemId} {
+      allow get: if isValidId(itemId) && (
+        existing().status in ['mentor_reviewed', 'teacher_verified'] ||
+        (isSignedIn() && existing().authorId == request.auth.uid) ||
+        isMentorOrSupervisor()
+      );
+      allow list: if (
+        resource.data.status in ['mentor_reviewed', 'teacher_verified'] ||
+        (isSignedIn() && resource.data.authorId == request.auth.uid) ||
+        isMentorOrSupervisor()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(itemId) &&
+        isValidCorpusItem(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isMentorOrSupervisor() ||
+          incoming().status in ['ai_draft', 'pending_review']
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(itemId) &&
+        isValidCorpusItem(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isGuidingTeacherOrAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'titleEn', 'titleVi', 'contentEn', 'contentVi', 'formulaLatex', 'ipa',
+              'status', 'reviewedBy', 'reviewChecklist', 'updatedAt'
+            ])) ||
+          (isMentorOrSupervisor() &&
+            incoming().status in ['pending_review', 'mentor_reviewed'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'titleEn', 'titleVi', 'contentEn', 'contentVi', 'formulaLatex', 'ipa',
+              'status', 'reviewedBy', 'reviewChecklist', 'updatedAt'
+            ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(itemId) && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    // 7. ExpertRequests Collection
+    match /expertRequests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (existing().teacherId == request.auth.uid || isGuidingTeacherOrAdmin());
+      allow list: if isSignedIn() && (resource.data.teacherId == request.auth.uid || isGuidingTeacherOrAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(requestId) &&
+        isValidExpertRequest(incoming()) &&
+        incoming().teacherId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(requestId) &&
+        isValidExpertRequest(incoming()) &&
+        incoming().teacherId == existing().teacherId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (!(existing().status in ['completed', 'cancelled']) && (
+            (existing().teacherId == request.auth.uid &&
+              incoming().status == 'cancelled' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+            (isGuidingTeacherOrAdmin() &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'preferredTime', 'updatedAt']))
+          ))
+        );
+      allow delete: if isVerifiedUser() && isValidId(requestId) && (existing().teacherId == request.auth.uid || isAdmin());
+    }
+
+    // 8. PlatformConfig Collection (Admin-managed packages & targets)
+    match /platformConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if resource.data.packages is list;
+      allow create: if isAdmin() &&
+        isValidId(configId) &&
+        isValidPlatformConfig(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(configId) &&
+        isValidPlatformConfig(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['packages', 'impactTargets', 'updatedBy', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+  }
+}
