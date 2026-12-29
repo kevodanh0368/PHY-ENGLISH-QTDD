@@ -132,7 +132,8 @@ function splitSentences(text: string): string[] {
     .replace(/^(\d+|[a-zA-Z])\.\s+/g, '$1§DOT§ ');
 
   const parts = protectedText
-    .split(/(?<=[.!?])\s+(?=[A-ZÀ-Ỹ0-9"“(\-•])/)
+    .replace(/([.!?])\s+(?=[A-ZÀ-Ỹ0-9"“(\-•])/g, '$1§SPLIT§')
+    .split('§SPLIT§')
     .map((part) => part.replace(/§DOT§/g, '.').trim())
     .filter(Boolean);
 

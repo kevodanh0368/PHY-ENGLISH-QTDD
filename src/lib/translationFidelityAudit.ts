@@ -303,7 +303,8 @@ export function auditTranslationFidelity(sections: BilingualSectionInput[]): Fid
     const numericUnitsVi = extractNumericUnitTokens(sec.contentVi || '');
     const enNormalized = (sec.contentEn || '').replace(/,/g, '.');
     for (const token of numericUnitsVi) {
-      const hasNumber = new RegExp(`(?<!\\d)${token.normalizedNumber.replace('.', '\\.')}(?!\\d)`).test(enNormalized);
+      const escapedNum = token.normalizedNumber.replace('.', '\\.');
+      const hasNumber = new RegExp(`(?:^|[^\\d])${escapedNum}(?!\\d)`).test(enNormalized);
       const unitVariants = normalizeUnitForSearch(token.unit);
       const hasUnit = unitVariants.some((u) => enNormalized.includes(u));
 

@@ -118,7 +118,8 @@ interface SimReport {
 // Split long paragraphs into short, bite-sized sentences (~6–14 words) just like popular speaking apps
 function splitIntoPracticeChunks(text: string): string[] {
   const raw = text
-    .split(/(?<=[.!?])\s+/)
+    .replace(/([.!?])\s+/g, '$1§SPLIT§')
+    .split('§SPLIT§')
     .map((s) => s.trim())
     .filter(Boolean);
   if (raw.length <= 1) return raw;

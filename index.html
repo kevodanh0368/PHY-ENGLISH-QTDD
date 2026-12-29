@@ -20,7 +20,65 @@
     />
   </head>
   <body class="bg-[#F1F5F9] text-[#101827] dark:bg-[#0B1120] dark:text-[#F1F5F9] antialiased selection:bg-[#38BDF8]/30">
-    <div id="root"></div>
+    <div id="root">
+      <div id="phy-boot-splash" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:'Be Vietnam Pro',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#F1F5F9;color:#101827;">
+        <div style="max-width:420px;width:100%;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:24px;text-align:center;box-shadow:0 4px 16px rgba(15,23,42,0.06);">
+          <div style="font-size:12px;font-weight:700;letter-spacing:0.06em;color:#164E78;text-transform:uppercase;">PHY-ENGLISH</div>
+          <div id="phy-boot-title" style="margin-top:8px;font-size:16px;font-weight:600;color:#101827;">Đang tải phòng tập giảng song ngữ...</div>
+          <p id="phy-boot-desc" style="margin-top:8px;font-size:13px;line-height:1.5;color:#475569;">Vui lòng chờ giây lát. Nếu mở trong Zalo bị chậm, thầy/cô hãy chọn dấu ⋯ góc trên rồi bấm Mở bằng Safari hoặc Chrome.</p>
+          <div id="phy-boot-actions" style="display:none;margin-top:16px;">
+            <button type="button" onclick="window.location.reload()" style="background:#164E78;color:#FFFFFF;border:none;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:600;cursor:pointer;">Tải lại trang</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        if (!Object.hasOwn) {
+          Object.hasOwn = function (obj, prop) {
+            return Object.prototype.hasOwnProperty.call(obj, prop);
+          };
+        }
+        if (!Array.prototype.at) {
+          Array.prototype.at = function (n) {
+            n = Math.trunc(n) || 0;
+            if (n < 0) n += this.length;
+            if (n < 0 || n >= this.length) return undefined;
+            return this[n];
+          };
+        }
+        if (!String.prototype.replaceAll) {
+          String.prototype.replaceAll = function (search, replacement) {
+            return this.split(search).join(replacement);
+          };
+        }
+        function showBootFallback(detail) {
+          var splash = document.getElementById('phy-boot-splash');
+          if (!splash) return;
+          var title = document.getElementById('phy-boot-title');
+          var desc = document.getElementById('phy-boot-desc');
+          var actions = document.getElementById('phy-boot-actions');
+          if (title) title.textContent = 'Không thể khởi chạy trên trình duyệt này';
+          if (desc) {
+            desc.textContent =
+              'Vui lòng bấm Tải lại hoặc chọn dấu ⋯ góc trên để Mở bằng Safari / Chrome.' +
+              (detail ? ' (' + String(detail).slice(0, 140) + ')' : '');
+          }
+          if (actions) actions.style.display = 'block';
+        }
+        window.addEventListener('error', function (ev) {
+          if (document.getElementById('phy-boot-splash')) {
+            showBootFallback(ev && ev.message ? ev.message : 'Script error');
+          }
+        });
+        window.addEventListener('unhandledrejection', function (ev) {
+          if (document.getElementById('phy-boot-splash')) {
+            var reason = ev && ev.reason;
+            showBootFallback(reason && reason.message ? reason.message : reason);
+          }
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

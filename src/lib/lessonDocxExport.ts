@@ -218,22 +218,31 @@ function parseStructuredContent(raw: string): ParsedBlock[] {
     .replace(/\u00A0/g, ' ');
 
   // 1. Insert line breaks before Công văn 5512 sub-labels (Vietnamese & English) even if mashed inline
-  const inlineSubheadPatterns: RegExp[] = [
+  const inlineSubheadPatterns: Array<[RegExp, string]> = [
     // a. Mục tiêu / b. Nội dung / c. Sản phẩm / d. Tổ chức thực hiện / d. Kết luận
-    /(?<=[^\n])\s+(?=[a-dA-D][.)]\s+(?:Mục tiêu|Nội dung|Sản phẩm|Tổ chức thực hiện|Kết luận|Đánh giá|Kiến thức|Năng lực|Phẩm chất|Nhiệm vụ|Thực hiện|Báo cáo|Hoạt động|Objective|Objectives|Content|Learning product|Learning products|Expected product|Expected products|Product|Products|Implementation|Organization|Procedure|Conclusion|Transition conclusion|Assessment|Activity|Knowledge|Skills|Competences|Qualities)\b)/gu,
+    [
+      /([^\n])\s+(?=[a-dA-D][.)]\s+(?:Mục tiêu|Nội dung|Sản phẩm|Tổ chức thực hiện|Kết luận|Đánh giá|Kiến thức|Năng lực|Phẩm chất|Nhiệm vụ|Thực hiện|Báo cáo|Hoạt động|Objective|Objectives|Content|Learning product|Learning products|Expected product|Expected products|Product|Products|Implementation|Organization|Procedure|Conclusion|Transition conclusion|Assessment|Activity|Knowledge|Skills|Competences|Qualities)\b)/gu,
+      '$1\n',
+    ],
     // Bước 1 / Step 1
-    /(?<=[^\n])\s+(?=(?:Bước\s*[1-4]|Step\s*[1-4])\s*[:.\-–])/giu,
+    [/([^\n])\s+(?=(?:Bước\s*[1-4]|Step\s*[1-4])\s*[:.\-–])/giu, '$1\n'],
     // Numbered objectives: 1. Kiến thức / 2. Năng lực / 3. Phẩm chất / 1. Knowledge / 2. Skills
-    /(?<=[^\n])\s+(?=[1-4]\.\s+(?:Kiến thức|Kĩ năng|Kỹ năng|Năng lực|Phẩm chất|Về kiến thức|Về năng lực|Về phẩm chất|Knowledge|Skills|Competences|Competencies|Qualities|Attitude)\b)/gu,
+    [
+      /([^\n])\s+(?=[1-4]\.\s+(?:Kiến thức|Kĩ năng|Kỹ năng|Năng lực|Phẩm chất|Về kiến thức|Về năng lực|Về phẩm chất|Knowledge|Skills|Competences|Competencies|Qualities|Attitude)\b)/gu,
+      '$1\n',
+    ],
     // Inline sub-roles: Giáo viên: / Học sinh: / GV: / HS: / Teacher: / Students:
-    /(?<=[.!?:”"])\s+(?=(?:Hoạt động của GV|Hoạt động của HS|Chuyển giao nhiệm vụ|Thực hiện nhiệm vụ|Báo cáo,\s*thảo luận|Kết luận,\s*nhận định)\s*[:.\-–]?)/giu,
+    [
+      /([.!?:”"])\s+(?=(?:Hoạt động của GV|Hoạt động của HS|Chuyển giao nhiệm vụ|Thực hiện nhiệm vụ|Báo cáo,\s*thảo luận|Kết luận,\s*nhận định)\s*[:.\-–]?)/giu,
+      '$1\n',
+    ],
     // Inline bullet points mashed into one line: "câu hỏi: - Vật nào... - Theo em..."
-    /(?<=[:.?!;”")\]])\s+(?=[-•+]\s+[\p{Lu}])/gu,
-    /(?<=[^\n])\s+(?=•\s+)/gu,
+    [/([:.?!;”")\]])\s+(?=[-•+]\s+[\p{Lu}])/gu, '$1\n'],
+    [/([^\n])\s+(?=•\s+)/gu, '$1\n'],
   ];
 
-  for (const pattern of inlineSubheadPatterns) {
-    text = text.replace(pattern, '\n');
+  for (const [pattern, replacement] of inlineSubheadPatterns) {
+    text = text.replace(pattern, replacement);
   }
 
   const rawLines = text

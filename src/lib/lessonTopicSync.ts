@@ -478,7 +478,8 @@ export function getLessonShadowingItems(
   if (items.length < 3) {
     for (const sec of lesson.bilingualSections) {
       const sentences = sec.contentEn
-        .split(/(?<=[.!?])\s+/)
+        .replace(/([.!?])\s+/g, '$1§SPLIT§')
+        .split('§SPLIT§')
         .map((s) => s.trim())
         .filter((s) => s.length >= 20 && s.length <= 180);
       for (const sent of sentences.slice(0, 2)) {

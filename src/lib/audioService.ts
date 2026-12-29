@@ -69,17 +69,25 @@ export function setTtsMode(mode: TtsMode): void {
 // Pre-warm browser SpeechSynthesis voices so the very first tap starts in 0ms
 let cachedBrowserVoices: SpeechSynthesisVoice[] = [];
 function refreshBrowserVoices(): SpeechSynthesisVoice[] {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
-  const voices = window.speechSynthesis.getVoices();
-  if (voices.length > 0) cachedBrowserVoices = voices;
+  try {
+    if (typeof window === 'undefined' || !window.speechSynthesis) return [];
+    const voices = window.speechSynthesis.getVoices();
+    if (Array.isArray(voices) && voices.length > 0) cachedBrowserVoices = voices;
+  } catch {
+    // Ignore restricted WebView SpeechSynthesis errors
+  }
   return cachedBrowserVoices;
 }
 
-if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-  refreshBrowserVoices();
-  window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+try {
+  if (typeof window !== 'undefined' && window.speechSynthesis) {
     refreshBrowserVoices();
-  });
+    window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+      refreshBrowserVoices();
+    });
+  }
+} catch {
+  // Ignore restricted WebView SpeechSynthesis errors
 }
 
 function pickBestBrowserVoice(voiceId: string): SpeechSynthesisVoice | null {
